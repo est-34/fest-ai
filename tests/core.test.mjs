@@ -14,6 +14,9 @@ async function importTypeScript(path) {
 const { adminApi, logoutAdmin } = await importTypeScript("../src/shared/lib/api.ts");
 const { hasSurveyAnswer, surveyQuestionType } = await importTypeScript("../src/entities/visitor/model.ts");
 const { classifyTicket, nextTicketStatus } = await importTypeScript("../src/entities/ticket/model.ts");
+const { canClose, validatePublishInput } = await importTypeScript("../src/entities/announcement/model.ts");
+const { contentAction, contentPreview } = await importTypeScript("../src/features/content-review/model/content.ts");
+const { canAccessPath, visibleNavItems } = await importTypeScript("../src/shared/lib/permissions.ts");
 
 class MemoryStorage {
   #values = new Map();
@@ -121,4 +124,46 @@ test("운영 티켓은 배정부터 완료까지 순서대로 전이한다", () 
   assert.equal(nextTicketStatus("IN_PROGRESS"), "RESOLVED");
   assert.equal(nextTicketStatus("RESOLVED"), "CLOSED");
   assert.equal(nextTicketStatus("CLOSED"), undefined);
+});
+
+test("공지 발행 입력은 서버에 보내기 전에 걸러내고, 종료는 노출 중인 공지만 허용한다", () => {
+  const base = { title: "우천 안내", audience: ["VISITOR"], startsAt: "2026-08-14T10:00", endsAt: "" };
+  assert.equal(validatePublishInput(base), null);
+  assert.match(validatePublishInput({ ...base, title: "  " }), /공지 내용/);
+  assert.match(validatePublishInput({ ...base, audience: [] }), /노출 대상/);
+  assert.match(validatePublishInput({ ...base, startsAt: "" }), /노출 시작/);
+  assert.match(validatePublishInput({ ...base, endsAt: "2026-08-14T09:00" }), /노출 시작 이후/);
+  assert.equal(validatePublishInput({ ...base, endsAt: "2026-08-14T11:00" }), null);
+
+  assert.equal(canClose("ACTIVE"), true);
+  assert.equal(canClose("SCHEDULED"), true);
+  assert.equal(canClose("DRAFT"), false);
+  assert.equal(canClose("CLOSED"), false);
+  assert.equal(canClose("EXPIRED"), false);
+});
+
+test("콘텐츠 버전 상태에 맞는 다음 검수·게시 동작을 고른다", () => {
+  assert.equal(contentAction("DRAFT", false), "SUBMIT");
+  assert.equal(contentAction("IN_REVIEW", false), "REVIEW");
+  assert.equal(contentAction("APPROVED", false), "PUBLISH");
+  assert.equal(contentAction("APPROVED", true), "UNPUBLISH");
+  assert.equal(contentAction("REJECTED", false), undefined);
+  assert.equal(contentPreview({ summary: "축제 요약" }), "축제 요약");
+});
+
+test("검수자는 검수가 필요한 화면에 모두 접근할 수 있다", () => {
+  // 백엔드가 REVIEWER에게 열어둔 화면들 — 하나라도 막히면 검수자가 일을 못 한다
+  for (const path of ["/admin/content", "/admin/ai-insights", "/admin/esg"]) {
+    assert.equal(canAccessPath("REVIEWER", path), true, path);
+  }
+  assert.equal(canAccessPath("REVIEWER", "/admin/audit-logs"), false);
+  assert.deepEqual(
+    visibleNavItems("REVIEWER").map((item) => item.href),
+    ["/admin", "/admin/content", "/admin/ai-insights", "/admin/esg"],
+  );
+});
+
+test("역할이 없으면 관리자 화면에 접근할 수 없다", () => {
+  assert.equal(canAccessPath(undefined, "/admin"), false);
+  assert.equal(canAccessPath("MERCHANT", "/admin/audit-logs"), false);
 });
