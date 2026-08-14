@@ -17,7 +17,8 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
-import { Skeleton } from "@/shared/ui/skeleton";
+import { EmptyState, ErrorState, queryErrorMessage } from "@/shared/ui/query-state";
+import { SkeletonList } from "@/shared/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -80,7 +81,7 @@ export function MapLocationAdminPanel() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<MapLocation | null>(null);
   const [form, setForm] = useState<MapLocationInput>(EMPTY_FORM);
-  const { data: locations, isLoading } = useQuery({
+  const { data: locations, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["admin-map-locations"],
     queryFn: () => fetchMapLocations({ includeHidden: true }),
   });
@@ -133,7 +134,11 @@ export function MapLocationAdminPanel() {
       </div>
 
       {isLoading ? (
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-36 rounded-xl" />)}</div>
+        <SkeletonList count={3} className="h-36 rounded-xl" wrapperClassName="mt-5 grid gap-3 space-y-0 md:grid-cols-2 xl:grid-cols-3" />
+      ) : isError || !locations ? (
+        <ErrorState className="mt-5" message={queryErrorMessage(error)} onRetry={() => refetch()} />
+      ) : locations.length === 0 ? (
+        <EmptyState className="mt-5" message="등록된 지점이 없어요." />
       ) : (
         <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {(locations ?? []).map((location) => (

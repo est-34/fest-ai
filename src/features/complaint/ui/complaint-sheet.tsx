@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MessageSquareWarning, CheckCircle2 } from "lucide-react";
-import { useTicketBoardStore } from "@/features/ticket-board/model/store";
+import { json, visitorApi } from "@/shared/lib/api";
 import { useTranslation } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -35,18 +35,14 @@ const CATEGORIES = [
   "기타",
 ] as const;
 
-function formatCreatedAt(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 export function ComplaintSheet({
   triggerClassName,
 }: { triggerClassName?: string } = {}) {
   const { t } = useTranslation();
-  const addTicket = useTicketBoardStore((s) => s.addTicket);
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("기타");
   const [description, setDescription] = useState("");
@@ -58,23 +54,21 @@ export function ComplaintSheet({
     setCategory("기타");
     setDescription("");
     setSubmitted(false);
+    setError("");
   }
 
-  function handleSubmit() {
-    if (!canSubmit) return;
-    addTicket({
-      id: `tk-${Date.now()}`,
-      type: "민원",
-      title: title.trim(),
-      description: description.trim(),
-      assignee: "미배정",
-        status: "접수",
-        apiStatus: "OPEN",
-      priority: "중간",
-      category,
-      createdAt: formatCreatedAt(new Date()),
-    });
-    setSubmitted(true);
+  async function handleSubmit() {
+    if (!canSubmit || submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await visitorApi("/visitor/complaints", json("POST", { title, category, description }));
+      setSubmitted(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "민원 접수에 실패했습니다.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -173,7 +167,10 @@ export function ComplaintSheet({
               </div>
             </div>
             <SheetFooter>
-              <Button disabled={!canSubmit} onClick={handleSubmit}>
+              {error ? (
+                <p className="text-xs text-destructive" role="alert">{error}</p>
+              ) : null}
+              <Button disabled={!canSubmit || submitting} onClick={handleSubmit}>
                 {t.complaint.submitButton}
               </Button>
             </SheetFooter>

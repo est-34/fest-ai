@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, MapPin, Sparkles, Ticket, Stamp, ClipboardList, ArrowRight } from "lucide-react";
+import { BadgePercent, CalendarDays, MapPin, Route, Sparkles, Store, Ticket, Stamp, ClipboardList, ArrowRight } from "lucide-react";
 import { fetchFestivalInfo, fetchSchedule } from "@/entities/festival";
+import { CrowdList } from "@/features/crowd/ui/crowd-list";
 import { useAccessibilityStore } from "@/features/accessibility/model/store";
-import { useVisitorMenuSettingsStore } from "@/features/visitor-menu-settings/model/store";
+import { useVisitorMenus } from "@/features/visitor-menu-settings/model/store";
 import type { VisitorMenuKey } from "@/features/visitor-menu-settings/model/store";
 import { useTranslation } from "@/shared/lib/i18n";
 import type { Dictionary } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
+import { EmptyState, ErrorState } from "@/shared/ui/query-state";
+import { NAV_ITEMS } from "@/widgets/visitor-nav/visitor-nav";
 
 const QUICK_MENU: {
   href: string;
@@ -21,8 +24,11 @@ const QUICK_MENU: {
   { href: "/visitor/ai-guide", labelKey: "aiGuide", icon: Sparkles, kiosk: true },
   { href: "/visitor/schedule", labelKey: "schedule", icon: CalendarDays, kiosk: false },
   { href: "/visitor/map", labelKey: "map", icon: MapPin, kiosk: true },
+  { href: "/visitor/course", labelKey: "course", icon: Route, kiosk: true },
   { href: "/visitor/reservation", labelKey: "reservation", icon: Ticket, kiosk: false, menuKey: "reservation" },
   { href: "/visitor/stamp-tour", labelKey: "stampTour", icon: Stamp, kiosk: false, menuKey: "stampTour" },
+  { href: "/visitor/coupons", labelKey: "coupons", icon: BadgePercent, kiosk: false, menuKey: "coupons" },
+  { href: "/visitor/nearby", labelKey: "nearby", icon: Store, kiosk: true, menuKey: "nearby" },
   { href: "/visitor/survey", labelKey: "survey", icon: ClipboardList, kiosk: false, menuKey: "survey" },
 ];
 
@@ -36,14 +42,18 @@ function getGreeting(t: Dictionary) {
 export default function VisitorHomePage() {
   const { t, locale, bcp47 } = useTranslation();
   const visitorMode = useAccessibilityStore((state) => state.visitorMode);
-  const menuSettings = useVisitorMenuSettingsStore();
+  const menuSettings = useVisitorMenus();
+  // 하단 탭·히어로 CTA로 이미 한 번에 닿는 메뉴는 그리드에서 뺀다.
   const quickMenu = QUICK_MENU.filter(
     (item) =>
+      !NAV_ITEMS.some((nav) => nav.href === item.href) &&
       (visitorMode === "qr" || item.kiosk) &&
       (!item.menuKey || menuSettings[item.menuKey]),
   );
-  const { data: festival } = useQuery({ queryKey: ["festival-info", locale] as const, queryFn: () => fetchFestivalInfo(locale) });
-  const { data: schedule } = useQuery({ queryKey: ["schedule", locale] as const, queryFn: () => fetchSchedule(locale) });
+  const festivalQuery = useQuery({ queryKey: ["festival-info", locale] as const, queryFn: () => fetchFestivalInfo(locale) });
+  const scheduleQuery = useQuery({ queryKey: ["schedule", locale] as const, queryFn: () => fetchSchedule(locale) });
+  const festival = festivalQuery.data;
+  const schedule = scheduleQuery.data;
 
   const today = new Date().toLocaleDateString(bcp47, {
     year: "numeric",
@@ -61,15 +71,17 @@ export default function VisitorHomePage() {
         </h1>
       </div>
 
-      <div className="overflow-hidden rounded-2xl bg-linear-to-br from-blue-600 to-blue-700 p-5 text-primary-foreground shadow-md">
+      <div className="overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground">
         <Badge className="bg-white/15 text-white hover:bg-white/15">
           {festival?.period.start.slice(5).replace("-", "/")} ~ {festival?.period.end.slice(5).replace("-", "/")}
         </Badge>
-        <h2 className="mt-2 text-lg font-bold leading-snug">{festival?.name ?? t.home.festivalLoading}</h2>
-        <p className="mt-1 text-xs text-blue-100">{festival?.location}</p>
+        <h2 className="mt-2 text-lg font-bold leading-snug">
+          {festival?.name ?? (festivalQuery.isError ? t.common.loadFailed : t.home.festivalLoading)}
+        </h2>
+        <p className="mt-1 text-xs text-primary-foreground/75">{festival?.location}</p>
         <Link
           href="/visitor/ai-guide"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-background px-3.5 py-1.5 text-xs font-bold text-primary"
         >
           <Sparkles className="size-3.5" /> {t.home.aiCta}
         </Link>
@@ -80,7 +92,7 @@ export default function VisitorHomePage() {
           <Link
             key={href}
             href={href}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-card py-3.5 text-center shadow-sm"
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-card py-3.5 text-center"
           >
             <span className="inline-flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
               <Icon className="size-4.5" />
@@ -89,6 +101,16 @@ export default function VisitorHomePage() {
           </Link>
         ))}
       </div>
+
+      <section>
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-foreground">{t.home.congestionTitle}</h3>
+          <Link href="/visitor/map" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary">
+            {t.home.mapLink} <ArrowRight className="size-3" />
+          </Link>
+        </div>
+        <CrowdList limit={3} />
+      </section>
 
       {visitorMode === "qr" && (
         <section>
@@ -99,6 +121,11 @@ export default function VisitorHomePage() {
             </Link>
           </div>
           <div className="space-y-2">
+            {scheduleQuery.isError ? (
+              <ErrorState message={t.common.loadFailed} retryLabel={t.common.retry} onRetry={() => scheduleQuery.refetch()} />
+            ) : !scheduleQuery.isLoading && !schedule?.length ? (
+              <EmptyState message={t.common.empty} />
+            ) : null}
             {(schedule ?? []).slice(0, 3).map((item) => (
               <div key={item.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
                 <div className="flex w-14 shrink-0 flex-col items-center">
