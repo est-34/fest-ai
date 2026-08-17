@@ -7,9 +7,12 @@ import {
   CalendarDays,
   CheckCircle2,
   Flag,
+  Headset,
   Keyboard,
+  Languages,
   MapPin,
   Mic,
+  Phone,
   RotateCcw,
   SendHorizontal,
   Square,
@@ -18,11 +21,15 @@ import {
   Volume2,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { SUPPORT_PHONE, SUPPORT_PHONE_HREF } from "@/shared/lib/support-contact";
+import { LastUpdated } from "@/shared/ui/last-updated";
 import { AccessibilitySheet } from "@/features/accessibility/ui/accessibility-sheet";
 import { useAccessibilityStore } from "@/features/accessibility/model/store";
+import { useFestivalLanguages } from "@/features/accessibility/model/use-festival-languages";
 import { useSpeechOutput } from "@/features/accessibility/model/use-speech-output";
-import { useTranslation } from "@/shared/lib/i18n";
-import { buildMessage, generateReply, reportAiMessage, resetConversation } from "../lib/generate-reply";
+import { detectLocale, dictionaries, LANGUAGE_BY_LOCALE, useTranslation } from "@/shared/lib/i18n";
+import type { Locale } from "@/shared/lib/i18n";
+import { buildMessage, generateReply, loadHistory, reportAiMessage, resetConversation } from "../lib/generate-reply";
 import { useChatStore, WELCOME_MESSAGE_ID } from "../model/chat-store";
 import { useSpeechRecognition } from "../model/use-speech-recognition";
 
@@ -35,11 +42,13 @@ const QUESTION_ICON = {
 
 export function PersoAiGuide() {
   const { t, locale, bcp47 } = useTranslation();
-  const { messages, isTyping, addMessage, setTyping, reset, syncWelcome } = useChatStore();
-  const { largeText, voiceGuide } = useAccessibilityStore();
+  const { messages, isTyping, addMessage, setTyping, reset, syncWelcome, restoreMessages } = useChatStore();
+  const { largeText, voiceGuide, visitorMode, languageSource, setLanguage } = useAccessibilityStore();
+  const { languages } = useFestivalLanguages();
   const [draft, setDraft] = useState("");
   const [showTextInput, setShowTextInput] = useState(false);
   const [reportStatus, setReportStatus] = useState<"idle" | "pending" | "done" | "error">("idle");
+  const [switchedFrom, setSwitchedFrom] = useState<Locale | null>(null);
 
   const welcomeMessage = useMemo(
     () => ({
@@ -56,6 +65,27 @@ export function PersoAiGuide() {
     syncWelcome(welcomeMessage);
   }, [welcomeMessage, syncWelcome]);
 
+  // 새로고침하면 대화가 사라진 것처럼 보였다 — 서버에 남아 있는 이전 대화를 한 번 복원한다.
+  // 이미 대화가 오갔으면(환영 문구 외에 메시지가 있으면) 건드리지 않는다.
+  useEffect(() => {
+    let cancelled = false;
+    if (messages.some((message) => message.id !== WELCOME_MESSAGE_ID)) return;
+    loadHistory(locale).then((history) => {
+      if (cancelled || history.length === 0) return;
+      restoreMessages([
+        welcomeMessage,
+        ...history.map((entry) => buildMessage(entry.role, entry.content, locale, {
+          backendMessageId: entry.role === "assistant" ? entry.messageId : undefined,
+          freshnessAt: entry.freshnessAt,
+          needsFallbackChannel: entry.needsFallbackChannel,
+        })),
+      ]);
+    });
+    return () => { cancelled = true; };
+    // 최초 진입과 언어 전환 때만 복원한다. messages를 의존성에 넣으면 매 메시지마다 다시 돈다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, welcomeMessage]);
+
   const latestAssistantMessage = [...messages].reverse().find((message) => message.role === "assistant");
   const latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
 
@@ -65,26 +95,52 @@ export function PersoAiGuide() {
   // 글자 수로 높이를 추정하던 자리 — 큰 글씨·줄바꿈에 따라 어긋나던 것을 실제 레이아웃에 맡긴다.
   const chatPanelHeight = showTextInput ? "min-h-[400px] max-h-[470px]" : "min-h-[340px] max-h-[450px]";
 
-  const handleAsk = useCallback(async (question: string) => {
+  // 자동 전환된 언어로 바로 답해야 해서 사용할 언어를 인자로 받는다(전환 직후 locale은 아직 이전 값).
+  const handleAsk = useCallback(async (question: string, askLocale: Locale = locale) => {
     if (isTyping) return;
 
-    addMessage(buildMessage("user", question, locale));
+    addMessage(buildMessage("user", question, askLocale));
     setTyping(true);
     setReportStatus("idle");
 
     try {
-      const reply = await generateReply(question, locale);
-      addMessage(buildMessage("assistant", reply.content, locale, { sources: reply.sources, backendMessageId: reply.messageId }));
+      const reply = await generateReply(question, askLocale);
+      addMessage(buildMessage("assistant", reply.content, askLocale, {
+        sources: reply.sources,
+        backendMessageId: reply.messageId,
+        freshnessAt: reply.freshnessAt,
+        needsFallbackChannel: reply.needsFallbackChannel,
+      }));
     } catch {
-      addMessage(buildMessage("assistant", t.aiGuide.replyFailed, locale));
+      // 답변 자체를 받지 못한 경우도 근거가 없는 상황이라 대체 채널을 함께 안내한다.
+      // 자동 전환 직후에는 t가 아직 이전 언어라 실패 안내도 물어본 언어로 맞춘다.
+      addMessage(buildMessage("assistant", dictionaries[askLocale].aiGuide.replyFailed, askLocale, { needsFallbackChannel: true }));
     } finally {
       setTyping(false);
     }
-  }, [addMessage, isTyping, setTyping, t, locale]);
+  }, [addMessage, isTyping, setTyping, locale]);
 
+  // AI-05: 키오스크에서 방문객이 언어를 직접 고르기 전까지는 발화 언어를 따라간다.
+  // 판별 실패·미지원 언어면 detectLocale이 null을 주고 기존(축제 기본) 언어를 유지한다.
   const handleVoiceResult = useCallback((transcript: string) => {
+    const autoLocale = visitorMode === "kiosk" && languageSource !== "MANUAL"
+      ? detectLocale(transcript, languages)
+      : null;
+    if (autoLocale && autoLocale !== locale) {
+      setLanguage(autoLocale, "AUTO");
+      setSwitchedFrom(locale);
+      void handleAsk(transcript, autoLocale);
+      return;
+    }
     void handleAsk(transcript);
-  }, [handleAsk]);
+  }, [handleAsk, languageSource, languages, locale, setLanguage, visitorMode]);
+
+  function revertLanguage() {
+    if (!switchedFrom) return;
+    // 되돌리면 방문객이 고른 언어가 되므로 다음 발화에서 다시 자동 전환되지 않는다.
+    setLanguage(switchedFrom, "MANUAL");
+    setSwitchedFrom(null);
+  }
 
   async function reportLatestAnswer() {
     if (!latestAssistantMessage?.backendMessageId || reportStatus === "pending") return;
@@ -137,7 +193,7 @@ export function PersoAiGuide() {
         <button
           type="button"
           aria-label={t.aiGuide.resetAria}
-          onClick={() => { resetConversation(); reset(welcomeMessage); setReportStatus("idle"); }}
+          onClick={() => { resetConversation(); reset(welcomeMessage); setReportStatus("idle"); setSwitchedFrom(null); }}
           className="flex size-10 items-center justify-center rounded-full border border-white/20 bg-slate-950/40 text-white backdrop-blur-md transition hover:bg-slate-950/60"
         >
           <RotateCcw className="size-4" />
@@ -171,10 +227,35 @@ export function PersoAiGuide() {
                 <Sparkles className="size-3" /> {t.aiGuide.assistantLabel}
               </span>
               {latestAssistantMessage.content}
-              {latestAssistantMessage.sources && latestAssistantMessage.sources.length > 0 && (
-                <p className="mt-1.5 border-t border-border/70 pt-1.5 text-[9px] opacity-60">
-                  {t.aiGuide.sourcePrefix}{latestAssistantMessage.sources.join(", ")}
-                </p>
+              {(latestAssistantMessage.sources?.length || latestAssistantMessage.freshnessAt) && (
+                <div className="mt-1.5 space-y-0.5 border-t border-border/70 pt-1.5">
+                  {latestAssistantMessage.sources && latestAssistantMessage.sources.length > 0 && (
+                    <p className="text-[9px] opacity-60">
+                      {t.aiGuide.sourcePrefix}{latestAssistantMessage.sources.join(", ")}
+                    </p>
+                  )}
+                  <LastUpdated
+                    value={latestAssistantMessage.freshnessAt}
+                    bcp47={bcp47}
+                    label={t.aiGuide.answerFreshness}
+                    className="text-[9px] opacity-60"
+                  />
+                </div>
+              )}
+
+              {latestAssistantMessage.needsFallbackChannel && (
+                <div className="mt-2 rounded-xl border border-amber-300/70 bg-amber-50/90 p-2.5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
+                  <p className="flex items-center gap-1 text-[10px] font-bold">
+                    <Headset className="size-3" /> {t.aiGuide.fallbackChannelTitle}
+                  </p>
+                  <p className="mt-1 text-[10px] leading-4">{t.aiGuide.fallbackChannelDescription}</p>
+                  <a
+                    href={SUPPORT_PHONE_HREF}
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-900 px-2.5 py-1 text-[10px] font-bold text-white dark:bg-amber-100 dark:text-amber-950"
+                  >
+                    <Phone className="size-3" /> {t.aiGuide.fallbackCallAction(SUPPORT_PHONE)}
+                  </a>
+                </div>
               )}
               {latestAssistantMessage.backendMessageId && (
                 <div className="mt-2 flex items-center justify-end border-t border-border/70 pt-2">
@@ -209,6 +290,26 @@ export function PersoAiGuide() {
         </div>
 
         <div className="relative z-30 shrink-0 bg-transparent px-4 pb-2 pt-1.5">
+          {switchedFrom && (
+            <div
+              aria-live="polite"
+              className="mb-2 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-[11px] font-semibold text-foreground"
+            >
+              <Languages className="size-3.5 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1">{t.aiGuide.autoSwitchNotice(LANGUAGE_BY_LOCALE[locale])}</span>
+              <button
+                type="button"
+                onClick={revertLanguage}
+                lang={switchedFrom}
+                aria-label={t.aiGuide.autoSwitchRevertAria(LANGUAGE_BY_LOCALE[switchedFrom])}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 font-bold text-foreground"
+              >
+                <RotateCcw className="size-3" />
+                {LANGUAGE_BY_LOCALE[switchedFrom]}
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-col items-center pb-1">
             <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center">
               <span aria-hidden="true" />

@@ -34,6 +34,10 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // staff-assignments 등록은 Manager, 배정 확인은 본인 계정
   { href: "/admin/staff", label: "인력 배치", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "FIELD_OPERATOR"], group: "현장 운영" },
   { href: "/admin/tickets", label: "민원·공지·사고", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "FIELD_OPERATOR"], group: "현장 운영" },
+  // bookings 조회·상태 변경(호출·노쇼·입장)은 현장에서 처리하므로 현장 운영자까지 포함한다.
+  { href: "/admin/bookings", label: "예약·호출 관리", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "FIELD_OPERATOR"], group: "현장 운영" },
+  // coupon-redemptions 는 백엔드에서 Operator(최고 관리자·축제 담당자·현장 운영자) 범위다.
+  { href: "/admin/coupons", label: "쿠폰 사용 처리", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "FIELD_OPERATOR"], group: "현장 운영" },
 
   // content-versions/{id}/reviews → SUPER_ADMIN, REVIEWER
   { href: "/admin/content", label: "검수·게시 관리", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "REVIEWER"], group: "콘텐츠·소통" },
@@ -44,6 +48,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin/ai-insights", label: "AI 민원 인사이트", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "REVIEWER"], group: "콘텐츠·소통" },
   // internal-documents 등록은 Manager, ai/operations/search는 로그인한 모든 역할
   { href: "/admin/documents", label: "운영 문서·검색", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "FIELD_OPERATOR", "REVIEWER"], group: "콘텐츠·소통" },
+  // surveys 등록·상태 변경은 Manager, 결과 집계 조회는 축제 범위의 모든 역할
+  { href: "/admin/surveys", label: "설문 관리", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "REVIEWER"], group: "콘텐츠·소통" },
 
   // businesses/{id}/review → SUPER_ADMIN, FESTIVAL_MANAGER, REVIEWER / 쿠폰 발행은 Manager
   { href: "/admin/businesses", label: "참여업체·쿠폰", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER", "REVIEWER"], group: "참여업체·ESG" },
@@ -59,6 +65,28 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // organizations/{id}/memberships → SUPER_ADMIN 전용
   { href: "/admin/members", label: "계정·권한", roles: ["SUPER_ADMIN"], group: "설정·관리" },
   { href: "/admin/audit-logs", label: "감사 로그", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER"], group: "설정·관리" },
+  // privacy/policy·requests는 Manager, privacy/purge는 SUPER_ADMIN 전용(화면에서 버튼만 감춘다).
+  { href: "/admin/privacy", label: "개인정보·전달", roles: ["SUPER_ADMIN", "FESTIVAL_MANAGER"], group: "설정·관리" },
+];
+
+/**
+ * 긴급(EMERGENCY) 공지는 방문객 화면 상단에 강제로 고정되고 되돌리기 어려워, 일반 공지와
+ * 같은 권한으로 두지 않는다. 발행 6단계(검수 승인 포함)를 혼자 끝낼 수 있는 최고 관리자만
+ * 긴급도로 발행할 수 있고, 축제 담당자는 일반·주의 공지까지만 발행한다.
+ */
+const EMERGENCY_PUBLISH_ROLES: AdminRole[] = ["SUPER_ADMIN"];
+
+export function canPublishEmergency(role: string | undefined) {
+  return role !== undefined && (EMERGENCY_PUBLISH_ROLES as string[]).includes(role);
+}
+
+/**
+ * 사이드바에 없는 보호 화면. 참여업체 콘솔은 nav 항목이 아니라서 canAccessPath가
+ * "모르는 경로"로 보고 통과시켰고, 현장 운영자·검수자도 화면에 들어가 API 403만
+ * 잔뜩 보게 됐다. 여기에 적어 두면 나머지 화면과 같은 규칙으로 막힌다.
+ */
+const EXTRA_PROTECTED_PATHS: { href: string; roles: AdminRole[] }[] = [
+  { href: "/merchant", roles: ["MERCHANT", "SUPER_ADMIN"] },
 ];
 
 export function findNavItem(pathname: string) {
@@ -66,7 +94,7 @@ export function findNavItem(pathname: string) {
 }
 
 export function canAccessPath(role: string | undefined, pathname: string) {
-  const item = findNavItem(pathname);
+  const item = findNavItem(pathname) ?? EXTRA_PROTECTED_PATHS.find((entry) => pathname.startsWith(entry.href));
   if (!item) return true;
   if (!role) return false;
   return (item.roles as string[]).includes(role);

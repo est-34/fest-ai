@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { BadgePercent, CalendarDays, MapPin, Route, Sparkles, Store, Ticket, Stamp, ClipboardList, ArrowRight } from "lucide-react";
+import { BadgePercent, CalendarDays, MapPin, Route, Sparkles, Store, Ticket, Stamp, ClipboardList, ArrowRight, ShieldCheck } from "lucide-react";
 import { fetchFestivalInfo, fetchSchedule } from "@/entities/festival";
 import { CrowdList } from "@/features/crowd/ui/crowd-list";
 import { useAccessibilityStore } from "@/features/accessibility/model/store";
-import { useVisitorMenus } from "@/features/visitor-menu-settings/model/store";
-import type { VisitorMenuKey } from "@/features/visitor-menu-settings/model/store";
+import { LanguageBar } from "@/features/accessibility/ui/language-bar";
+import { useVisitorMenus } from "@/features/visitor-menu-settings";
+import type { VisitorMenuKey } from "@/features/visitor-menu-settings";
 import { useTranslation } from "@/shared/lib/i18n";
 import type { Dictionary } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
+import { LastUpdated } from "@/shared/ui/last-updated";
 import { EmptyState, ErrorState } from "@/shared/ui/query-state";
 import { NAV_ITEMS } from "@/widgets/visitor-nav/visitor-nav";
 
@@ -71,6 +73,16 @@ export default function VisitorHomePage() {
         </h1>
       </div>
 
+      {/* 키오스크 진입 화면에서는 축제 지원 언어를 바로 고를 수 있어야 한다(AI-05). */}
+      {visitorMode === "kiosk" && (
+        <section aria-labelledby="kiosk-language-label">
+          <h2 id="kiosk-language-label" className="mb-2 text-sm font-bold text-foreground">
+            {t.accessibility.languageLabel}
+          </h2>
+          <LanguageBar buttonClassName="py-3 text-sm" />
+        </section>
+      )}
+
       <div className="overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground">
         <Badge className="bg-white/15 text-white hover:bg-white/15">
           {festival?.period.start.slice(5).replace("-", "/")} ~ {festival?.period.end.slice(5).replace("-", "/")}
@@ -79,6 +91,12 @@ export default function VisitorHomePage() {
           {festival?.name ?? (festivalQuery.isError ? t.common.loadFailed : t.home.festivalLoading)}
         </h2>
         <p className="mt-1 text-xs text-primary-foreground/75">{festival?.location}</p>
+        <LastUpdated
+          value={festival?.updatedAt}
+          bcp47={bcp47}
+          label={t.common.lastUpdated}
+          className="mt-1.5 text-primary-foreground/75"
+        />
         <Link
           href="/visitor/ai-guide"
           className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-background px-3.5 py-1.5 text-xs font-bold text-primary"
@@ -140,6 +158,19 @@ export default function VisitorHomePage() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* OPS-11: 수집 항목·보유기간 고지와 열람·삭제 요구 창구는 방문객이 스스로 찾을 수 있어야 한다. */}
+      {visitorMode === "qr" && (
+        <Link
+          href="/visitor/privacy"
+          className="mb-2 flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs font-semibold text-muted-foreground"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="size-4 text-primary" /> {t.privacy.title}
+          </span>
+          <ArrowRight className="size-3.5" />
+        </Link>
       )}
     </div>
   );

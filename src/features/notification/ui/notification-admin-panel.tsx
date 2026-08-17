@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Megaphone, Send, X } from "lucide-react";
-import { callBooking, fetchAdminBookings } from "@/features/reservation/api/bookings";
+import { BellRing, CalendarClock, Megaphone, Send, ShieldAlert, X } from "lucide-react";
+import { callBooking, fetchAdminBookings } from "@/features/reservation";
 import { fetchAreas } from "@/features/map/api/map-locations";
 import {
   AUDIENCE_OPTIONS,
@@ -16,12 +15,16 @@ import {
   validatePublishInput,
   type AnnouncementSeverity,
 } from "@/entities/announcement";
+import { useAdminSessionStore } from "@/features/admin-auth/model/store";
+import { canPublishEmergency } from "@/shared/lib/permissions";
 import { EmptyState, ErrorState, queryErrorMessage } from "@/shared/ui/query-state";
 import { Button } from "@/shared/ui/button";
 import { ConfirmButton } from "@/shared/ui/confirm-button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { StatusPill, type Tone } from "@/shared/ui/status-pill";
+import { Textarea } from "@/shared/ui/textarea";
+import { useForm } from "@/shared/lib/use-form";
 import { datetimeLocal } from "@/shared/lib/utils";
 
 const SEVERITY_TONE: Record<AnnouncementSeverity, Tone> = {
@@ -38,8 +41,12 @@ function formatMoment(value: string) {
   return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString("ko-KR");
 }
 
+type PublishMode = "now" | "scheduled";
+
 export function NotificationAdminPanel() {
   const queryClient = useQueryClient();
+  const role = useAdminSessionStore((state) => state.user?.role);
+  const emergencyAllowed = canPublishEmergency(role);
 
   const { data: bookings = [], isLoading: bookingsLoading, error: bookingsError, refetch: refetchBookings } = useQuery({
     queryKey: ["admin-bookings"],
@@ -66,11 +73,7 @@ export function NotificationAdminPanel() {
     meta: { success: "공지를 발행했어요." },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["announcements"] });
-      setTitle("");
-      setSeverity("INFO");
-      setAudience([]);
-      setTargetAreaIds([]);
-      setEndsAt("");
+      reset();
     },
   });
   const closeMutation = useMutation({
@@ -79,24 +82,35 @@ export function NotificationAdminPanel() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
   });
 
-  const [title, setTitle] = useState("");
-  const [severity, setSeverity] = useState<AnnouncementSeverity>("INFO");
-  const [audience, setAudience] = useState<string[]>([]);
-  const [targetAreaIds, setTargetAreaIds] = useState<string[]>([]);
-  const [startsAt, setStartsAt] = useState(() => datetimeLocal());
-  const [endsAt, setEndsAt] = useState("");
+  const { form, set, field, reset } = useForm(() => ({
+    title: "",
+    body: "",
+    severity: "INFO" as AnnouncementSeverity,
+    audience: [] as string[],
+    targetAreaIds: [] as string[],
+    publishMode: "now" as PublishMode,
+    startsAt: datetimeLocal(),
+    endsAt: "",
+  }));
+  const { title, body, severity, audience, targetAreaIds, publishMode, startsAt, endsAt } = form;
 
-  const validationError = validatePublishInput({ title, audience, startsAt, endsAt });
-  const canPublish = !validationError && !publishMutation.isPending;
+  // 즉시 게시는 "발행 버튼을 누른 시각"이 노출 시작이므로 입력값을 검증에서 제외한다.
+  const validationError = publishMode === "scheduled"
+    ? validatePublishInput({ title, audience, startsAt, endsAt })
+    : validatePublishInput({ title, audience, startsAt: datetimeLocal(), endsAt: "" }) ??
+      (endsAt && new Date(endsAt) <= new Date() ? "자동 해제 시각은 현재 시각 이후여야 해요." : null);
+  const severityBlocked = severity === "EMERGENCY" && !emergencyAllowed;
+  const canPublish = !validationError && !severityBlocked && !publishMutation.isPending;
 
   function publishNotice() {
     if (!canPublish) return;
     publishMutation.mutate({
       title: title.trim(),
+      body: body.trim(),
       severity,
       audience,
       targetAreaIds,
-      startsAt: new Date(startsAt).toISOString(),
+      startsAt: publishMode === "now" ? new Date().toISOString() : new Date(startsAt).toISOString(),
       endsAt: endsAt ? new Date(endsAt).toISOString() : undefined,
     });
   }
@@ -127,31 +141,54 @@ export function NotificationAdminPanel() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="notice-title">공지 내용</Label>
+            <Label htmlFor="notice-title">공지 제목</Label>
             <Input
               id="notice-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
+              {...field("title")}
               placeholder="예: 메인스테이지 운영 안내"
               maxLength={200}
+            />
+          </div>
+
+          {/* 예전에는 제목만 보내서 방문객 알림에 본문이 없었고, 화면이 "자세한 내용은 운영
+              안내를 확인해 주세요"라는 기본 문구만 보여줬다. */}
+          <div className="space-y-1.5">
+            <Label htmlFor="notice-body">공지 본문</Label>
+            <Textarea
+              id="notice-body"
+              rows={3}
+              {...field("body")}
+              placeholder="방문객에게 보일 내용을 적어주세요. 비워두면 제목이 그대로 표시돼요."
+              maxLength={4000}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label>긴급도</Label>
             <div className="flex flex-wrap gap-2">
-              {SEVERITY_OPTIONS.map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  size="sm"
-                  variant={severity === option.value ? "default" : "outline"}
-                  onClick={() => setSeverity(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
+              {SEVERITY_OPTIONS.map((option) => {
+                const blocked = option.value === "EMERGENCY" && !emergencyAllowed;
+                return (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    size="sm"
+                    variant={severity === option.value ? "default" : "outline"}
+                    disabled={blocked}
+                    title={blocked ? "긴급 공지는 최고 관리자만 발행할 수 있어요." : undefined}
+                    onClick={() => set("severity")(option.value)}
+                  >
+                    {option.label}
+                  </Button>
+                );
+              })}
             </div>
+            {!emergencyAllowed && (
+              <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <ShieldAlert className="size-3" />
+                긴급 공지는 최고 관리자 권한이 필요해요. 긴급 상황이면 최고 관리자에게 발행을 요청하세요.
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -163,7 +200,7 @@ export function NotificationAdminPanel() {
                   type="button"
                   size="sm"
                   variant={audience.includes(option.value) ? "default" : "outline"}
-                  onClick={() => setAudience((current) => toggleValue(current, option.value))}
+                  onClick={() => set("audience")(toggleValue(audience, option.value))}
                 >
                   {option.label}
                 </Button>
@@ -181,7 +218,7 @@ export function NotificationAdminPanel() {
                     type="button"
                     size="sm"
                     variant={targetAreaIds.includes(area.id) ? "default" : "outline"}
-                    onClick={() => setTargetAreaIds((current) => toggleValue(current, area.id))}
+                    onClick={() => set("targetAreaIds")(toggleValue(targetAreaIds, area.id))}
                   >
                     {area.name}
                   </Button>
@@ -190,29 +227,58 @@ export function NotificationAdminPanel() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="notice-starts-at">노출 시작</Label>
-              <Input
-                id="notice-starts-at"
-                type="datetime-local"
-                value={startsAt}
-                onChange={(event) => setStartsAt(event.target.value)}
-              />
+          <div className="space-y-1.5">
+            <Label>게시 방식</Label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={publishMode === "now" ? "default" : "outline"}
+                onClick={() => set("publishMode")("now")}
+              >
+                <Send className="size-3.5" /> 즉시 게시
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={publishMode === "scheduled" ? "default" : "outline"}
+                onClick={() => {
+                  set("publishMode")("scheduled");
+                  // 예약으로 바꾸는 시점의 현재 시각을 기본값으로 다시 채운다(폼을 오래 열어둔 경우 대비).
+                  set("startsAt")(datetimeLocal());
+                }}
+              >
+                <CalendarClock className="size-3.5" /> 예약 게시
+              </Button>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {publishMode === "scheduled" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="notice-starts-at">노출 시작</Label>
+                <Input
+                  id="notice-starts-at"
+                  type="datetime-local"
+                  {...field("startsAt")}
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="notice-ends-at">자동 해제 시각 (선택)</Label>
               <Input
                 id="notice-ends-at"
                 type="datetime-local"
-                min={startsAt}
-                value={endsAt}
-                onChange={(event) => setEndsAt(event.target.value)}
+                min={publishMode === "scheduled" ? startsAt : undefined}
+                {...field("endsAt")}
               />
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            비워두면 직접 종료할 때까지 노출돼요. 설정하면 해당 시각 이후 자동으로 노출이 해제돼요.
+            {publishMode === "now"
+              ? "발행 버튼을 누른 시각부터 방문객 화면에 노출돼요."
+              : "지정한 시각이 되면 방문객 화면에 노출돼요. 그 전까지는 '노출 예정' 상태로 남아요."}
+            {" "}자동 해제 시각을 비워두면 직접 종료할 때까지 노출돼요.
           </p>
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -270,10 +336,10 @@ export function NotificationAdminPanel() {
               <div key={booking.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">
-                    {booking.queue_number ? `${booking.queue_number}번 · ` : ""}{booking.program_title}
+                    {booking.queueNumber ? `${booking.queueNumber}번 · ` : ""}{booking.programTitle}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {formatMoment(booking.starts_at)} · {booking.party_size}명
+                    {formatMoment(booking.startsAt)} · {booking.partySize}명
                   </p>
                 </div>
                 <Button
@@ -339,10 +405,10 @@ export function NotificationAdminPanel() {
             {calledBookings.slice(0, 4).map((booking) => (
               <div key={booking.id} className="rounded-xl border border-border p-3">
                 <p className="truncate text-sm font-semibold">
-                  {booking.queue_number ? `${booking.queue_number}번 · ` : ""}{booking.program_title}
+                  {booking.queueNumber ? `${booking.queueNumber}번 · ` : ""}{booking.programTitle}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {booking.called_at ? `${formatMoment(booking.called_at)} 호출` : "호출됨"}
+                  {booking.calledAt ? `${formatMoment(booking.calledAt)} 호출` : "호출됨"}
                 </p>
               </div>
             ))}
