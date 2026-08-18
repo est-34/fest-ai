@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Accessibility, MapPin, Megaphone, Navigation, Store } from "lucide-react";
+import { ChevronLeft, MapPin, Megaphone, Navigation, Store } from "lucide-react";
 import {
   currentPosition,
   fetchBusinessRecommendations,
@@ -14,7 +15,9 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { QueryState } from "@/shared/ui/query-state";
 import { Skeleton, SkeletonList } from "@/shared/ui/skeleton";
+import { WheelchairIcon } from "@/shared/ui/wheelchair-icon";
 import { useTranslation } from "@/shared/lib/i18n";
+import { NAV_ITEMS } from "@/widgets/visitor-nav/visitor-nav";
 
 function BusinessCard({ item, sponsored, label }: { item: RecommendedBusiness; sponsored?: boolean; label: string }) {
   return (
@@ -67,20 +70,38 @@ export default function VisitorNearbyPage() {
   const locating = locationAllowed && location.isLoading;
 
   const recommendations = useQuery({
-    queryKey: ["business-recommendations", position, category, wheelchairOnly] as const,
-    queryFn: () => fetchBusinessRecommendations({ ...position, category, accessibilityRequired: wheelchairOnly }),
+    queryKey: ["business-recommendations", position, category, wheelchairOnly, locale] as const,
+    queryFn: () => fetchBusinessRecommendations({ ...position, category, accessibilityRequired: wheelchairOnly }, locale),
     enabled: !locating,
   });
   const businesses = useQuery({
     queryKey: ["festival-businesses", locale] as const,
-    queryFn: () => fetchFestivalBusinesses(),
+    queryFn: () => fetchFestivalBusinesses(undefined, locale),
   });
 
   const categories = [...new Set((businesses.data ?? []).map((item) => item.category))];
 
+  const router = useRouter();
+  const pathname = usePathname();
+  // 하단 탭에 없는 화면(스탬프투어·설문·상권 등)은 돌아갈 길이 브라우저 뒤로가기뿐이었다.
+  const showBack = !NAV_ITEMS.some((item) => item.href === pathname);
+
   return (
-    <div className="px-4 pt-4 pb-6">
+    <>
+    <div className="flex mt-2 items-center">
+      {showBack && (
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label={t.common.back}
+          className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+      )}
       <h1 className="text-lg font-extrabold text-foreground">{t.nearby.title}</h1>
+    </div>
+    <div className="px-4 pt-0 pb-6">
       <p className="text-xs text-muted-foreground">{t.nearby.subtitle}</p>
 
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-card p-3">
@@ -101,7 +122,7 @@ export default function VisitorNearbyPage() {
           wheelchairOnly ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"
         }`}
       >
-        <Accessibility className="size-3.5" /> {t.map.wheelchairLabel}
+        <WheelchairIcon className="size-3.5" /> {t.map.wheelchairLabel}
       </button>
 
       {categories.length > 0 && (
@@ -183,7 +204,7 @@ export default function VisitorNearbyPage() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="truncate text-sm font-semibold text-foreground">{business.name}</p>
                     <div className="flex shrink-0 items-center gap-1">
-                      {business.accessibility?.wheelchair && <Accessibility className="size-3.5 text-primary" />}
+                      {business.accessibility?.wheelchair && <WheelchairIcon className="size-3.5 text-primary" />}
                       <Badge variant="outline" className="text-[0.625rem]">{business.category}</Badge>
                     </div>
                   </div>
@@ -198,5 +219,6 @@ export default function VisitorNearbyPage() {
         </QueryState>
       </section>
     </div>
+    </>
   );
 }
