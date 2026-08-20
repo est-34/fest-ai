@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "festival-dx-backend"
+version = "1.1.0"
+description = "AI·ESG 기반 지역축제 DX FastAPI backend"
+requires-python = "==3.13.18"
+dependencies = [
+  "fastapi>=0.116,<1",
+  "email-validator>=2.2,<3",
+  "httpx>=0.28,<1",
+  "psycopg[binary,pool]>=3.2,<4",
+  "pyjwt>=2.10,<3",
+  "uvicorn[standard]>=0.35,<1",
+]
+
+[project.optional-dependencies]
+voice = [
+  "numpy>=2.0,<3",
+  "soundfile>=0.12,<1",
+  "torch>=2.1",
+  "torchaudio>=2.1",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9,<10",
+  "ruff>=0.17.7",
+  "ty>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008"]
+
+[tool.ty.environment]
+python-version = "3.13"
+
+[tool.ty.src]
+include = ["app", "scripts", "tests"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*", "scripts*"]

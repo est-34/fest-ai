@@ -1,0 +1,113 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  gitleaks:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks (OSS container)
+        run: |
+          docker run --rm --read-only \
+            -v "${{ github.workspace }}:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo --redact --verbose --no-banner
+
+  trivy:
+    name: Trivy Filesystem & Dockerfile Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scan repository filesystem (vulnerabilities & secrets)
+        id: trivy_fs
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret"
+          severity: "CRITICAL,HIGH"
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          format: "sarif"
+          output: "trivy-fs.sarif"
+          exit-code: "1"
+
+      - name: Upload filesystem SARIF results
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: "trivy-fs.sarif"
+          category: "trivy-fs"
+
+      - name: Scan backend Dockerfile misconfigurations
+        id: trivy_dockerfile
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "config"
+          scan-ref: "backend"
+          severity: "CRITICAL,HIGH"
+          limit-severities-for-sarif: true
+          format: "sarif"
+          output: "trivy-dockerfile.sarif"
+          exit-code: "1"
+
+      - name: Upload Dockerfile SARIF results
+        if: always() && hashFiles('trivy-dockerfile.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: "trivy-dockerfile.sarif"
+          category: "trivy-dockerfile"
+
+      - name: Enforce Trivy findings gate
+        if: steps.trivy_fs.outcome == 'failure' || steps.trivy_dockerfile.outcome == 'failure'
+        run: |
+          echo "Trivy detected CRITICAL/HIGH findings. Review the uploaded SARIF report." >&2
+          exit 1
