@@ -1,4 +1,4 @@
-// 이 파일은 생성물입니다. 고치지 말고 ko.ts를 고친 뒤 `npm run i18n`을 실행하세요.
+// 이 파일은 생성물입니다. 고치지 말고 ko.ts를 고친 뒤 `pnpm run i18n`을 실행하세요.
 // ko.ts sha256: 4f9205b3ca77c078
 import type { ko } from "./ko";
 

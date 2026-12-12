@@ -39,12 +39,12 @@ test("생성물 헤더는 typeof ko로 묶여 키 누락이 컴파일 단계에�
   assert.doesNotMatch(output, /export const ko = \{/);
 });
 
-// ko.ts만 고치고 `npm run i18n`을 잊으면 en/zh/ja가 조용히 낡는다. 그 상태를 여기서 깬다.
+// ko.ts만 고치고 `pnpm run i18n`을 잊으면 en/zh/ja가 조용히 낡는다. 그 상태를 여기서 깬다.
 test("생성된 사전은 현재 ko.ts에서 나온 것이다", async () => {
   const expected = createHash("sha256").update(ko).digest("hex").slice(0, 16);
   for (const locale of ["en", "zh", "ja"]) {
     const source = await readFile(dictionary(locale), "utf8");
     const recorded = source.match(/ko\.ts sha256: ([0-9a-f]+)/)?.[1];
-    assert.equal(recorded, expected, `${locale}.ts가 낡았습니다. \`npm run i18n\`을 실행하세요.`);
+    assert.equal(recorded, expected, `${locale}.ts가 낡았습니다. \`pnpm run i18n\`을 실행하세요.`);
   }
 });

@@ -1,6 +1,6 @@
 # 기술 구조 및 설계 — FESTAI
 
-[요구사항](../01-func/01-requirements.md) · [디자인 기준](../02-uxui/01-design.md) · [테스트 명세](../04-test/01-verification.md) · [README](../../README.md)
+[요구사항](../features/01-requirements.md) · [디자인 기준](../features/02-design.md) · [테스트 명세](../development/01-verification.md) · [README](../../README.md)
 
 ## 아키텍처와 경계
 
@@ -24,7 +24,7 @@
 | `privacy` | 동의 정책·파기 | 없음 |
 
 - 모듈 간 호출은 `api.py`의 명시적 export로 제한하며 타 모듈 저장소 직접 import와 이벤트 버스 도입을 금지한다(읽기 조인·원자적 교차 SQL은 소유 모듈 저장소에 배치).
-- HTTP 어댑터가 요청 검증·권한·응답 변환을 맡고 유스케이스에는 프레임워크 객체를 전달하지 않는다. 경계 검증은 [아키텍처 경계 검증](../04-test/01-verification.md#아키텍처-경계-검증)을 따른다.
+- HTTP 어댑터가 요청 검증·권한·응답 변환을 맡고 유스케이스에는 프레임워크 객체를 전달하지 않는다. 경계 검증은 [아키텍처 경계 검증](../development/01-verification.md#아키텍처-경계-검증)을 따른다.
 
 ### 트랜잭션과 외부 호출
 
@@ -40,14 +40,18 @@
 
 - 배치: 프론트 `frontend/src/{app,widgets,features,entities,shared}`(엔티티는 단일 파일, 기능은 다중 파일일 때만 폴더, 다국어 사전 커밋), 백엔드 `backend/app/modules/<업무>/{application,adapters/{http,postgres},domain.py}`, 공통 `backend/app/shared/`, 인프라 `backend/app/infrastructure/`, 진입점 `main.py`(요청 추적·오류 변환·레이트 리밋), 음성 `backend/voice/`.
 - DB 무결성은 단방향 마이그레이션과 CHECK·트리거로 보강한다.
-- 실행·배포 안내: [백엔드](../../README.md#백엔드-시작하기) · [프론트엔드](../../README.md#프론트엔드-시작하기) · [음성 런타임](../../README.md#음성-런타임-시작하기) · [배포 가이드](../05-ops/01-deploy.md#api와-워커)
+- 실행·배포 안내: [백엔드](../../README.md#백엔드) · [프론트엔드](../../README.md#프론트엔드) · [음성 런타임](../development/setup.md#음성-런타임-시작하기) · [배포 가이드](../operations/01-deploy.md#api와-워커)
+
+## REST API 계약
+
+요청과 응답 규칙은 [REST API 계약](../api/README.md)에서 확인한다.
 
 ## 남은 작업과 리스크
 
 ### 단계별 계획
 
 1. 아래 리스크의 해결 방식·제공자를 확정한다.
-2. [현재 제외 기능](../01-func/01-requirements.md#범위) 확대 시 요구사항·완료 기준을 먼저 정의한다.
+2. [현재 제외 기능](../features/01-requirements.md#범위) 확대 시 요구사항·완료 기준을 먼저 정의한다.
 
 | 항목 | 현재 제약·대기 이유 | 재개 조건·작업 |
 | --- | --- | --- |

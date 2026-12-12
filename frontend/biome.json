@@ -1,0 +1,492 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": false
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!.next",
+      "!out",
+      "!build",
+      "!node_modules",
+      "!next-env.d.ts",
+      "!tsconfig.tsbuildinfo"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "domains": {
+      "next": "recommended",
+      "react": "recommended"
+    },
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noAutofocus": "warn",
+        "noLabelWithoutControl": "warn",
+        "noStaticElementInteractions": "warn",
+        "noSvgWithoutTitle": "warn",
+        "useAriaPropsSupportedByRole": "warn",
+        "useButtonType": "warn",
+        "useMediaCaption": "warn",
+        "useSemanticElements": "warn"
+      },
+      "correctness": {
+        "useExhaustiveDependencies": "warn"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "warn"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "warn",
+        "noImplicitAnyLet": "warn",
+        "useIterableCallbackReturn": "warn"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/entities", "@/entities/**", "@/features", "@/features/**", "@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: shared/ cannot import from entities/, features/, widgets/, app/. Dependencies point downward only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/entities/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/features", "@/features/**", "@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: entities/ cannot import from features/, widgets/, app/. Dependencies point downward only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/. Dependencies point downward only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/widgets/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/app", "@/app/**"],
+                    "message": "FSD: widgets/ cannot import from app/. Dependencies point downward only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/admin-auth/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/admin-auth", "!@/features/admin-auth/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/ai-guide/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/ai-guide", "!@/features/ai-guide/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/complaint-insight/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/complaint-insight", "!@/features/complaint-insight/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/content-review/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/content-review", "!@/features/content-review/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/coupon-redemption/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/coupon-redemption", "!@/features/coupon-redemption/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/crowd/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/crowd", "!@/features/crowd/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/esg/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/esg", "!@/features/esg/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/festival-brief/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/festival-brief", "!@/features/festival-brief/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/kiosk-age-assist/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/kiosk-age-assist", "!@/features/kiosk-age-assist/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/map/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/map", "!@/features/map/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/notification/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/notification", "!@/features/notification/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/privacy/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/privacy", "!@/features/privacy/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/recommendation-bias/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/recommendation-bias", "!@/features/recommendation-bias/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/visitor-area/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/widgets", "@/widgets/**", "@/app", "@/app/**"],
+                    "message": "FSD: features/ cannot import from widgets/, app/."
+                  },
+                  {
+                    "group": ["@/features/*", "@/features/*/**", "!@/features/visitor-area", "!@/features/visitor-area/**"],
+                    "message": "FSD: features/ slices cannot import each other."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

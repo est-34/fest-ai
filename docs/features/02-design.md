@@ -1,6 +1,6 @@
 # 디자인 기준 — FESTAI
 
-[문서 안내](../../README.md#관련-문서) · [요구사항](../01-func/01-requirements.md) · [기술 구조](../03-tech/01-architecture.md) · [주요 화면](../../README.md#주요-화면)
+[문서 안내](../../README.md#관련-문서) · [요구사항](01-requirements.md) · [기술 구조](../architecture/01-architecture.md) · [주요 화면](../../README.md#주요-화면)
 
 ## 공통 표면
 
@@ -23,7 +23,7 @@
 
 ## 검증
 
-[테스트 명세](../04-test/01-verification.md#화면-검증)에서 관리한다.
+[테스트 명세](../development/01-verification.md#화면-검증)에서 관리한다.
 
 ## 태스크와 복귀 경로
 

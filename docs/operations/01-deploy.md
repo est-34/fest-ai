@@ -1,6 +1,6 @@
 # 배포 가이드 — FESTAI
 
-[문서 안내](../../README.md#관련-문서) · [백엔드 시작하기](../../README.md#백엔드-시작하기) · [프론트엔드 시작하기](../../README.md#프론트엔드-시작하기) · [음성 런타임](../../README.md#음성-런타임-시작하기)
+[문서 안내](../../README.md#관련-문서) · [백엔드 시작하기](../../README.md#백엔드) · [프론트엔드 시작하기](../../README.md#프론트엔드) · [음성 런타임](../development/setup.md#음성-런타임-시작하기)
 
 ## 배포 순서
 
@@ -34,11 +34,13 @@ docker run --rm -p 8000:8000 --env-file .env \
 
 ## 프론트엔드
 
-`frontend/` 기준 로컬 프로덕션 실행은 `npm run build && npm run start`, Vercel 배포는 `npx vercel` 또는 GitHub 연동(Root Directory: `frontend`)을 사용한다.
+로컬과 CI는 [mise.toml](../../mise.toml)의 Node.js 버전을 사용한다. Vercel은 [package.json](../../frontend/package.json)의 `engines.node`에 따라 24.x를 사용하며 [마이너·패치 버전을 자동으로 갱신한다](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
+
+`frontend/` 기준 로컬 프로덕션 실행은 `pnpm run build && pnpm run start`, Vercel 배포는 `pnpm dlx vercel` 또는 GitHub 연동(Root Directory: `frontend`)을 사용한다.
 
 ```dotenv
 BACKEND_URL=https://<API_HOST>
 NEXT_PUBLIC_FESTIVAL_CODE=EST34-2026
 ```
 
-지도·번역·아바타·원격 음성 키는 [frontend/.env.example](../../frontend/.env.example)을 참고하며 환경 변수 변경 후 재배포한다. 제약 및 후속 과제는 [남은 작업과 리스크](../03-tech/01-architecture.md#남은-작업과-리스크)를 따른다.
+지도·번역·아바타·원격 음성 키는 [frontend/.env.example](../../frontend/.env.example)을 참고하며 환경 변수 변경 후 재배포한다. 제약 및 후속 과제는 [남은 작업과 리스크](../architecture/01-architecture.md#남은-작업과-리스크)를 따른다.

@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import ts from 'typescript';
+import { transformSync } from 'oxc-transform';
 
 const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
 const jsx = moduleUrl('export const jsx = (type, props) => ({type, props}); export const jsxs = jsx;');
 async function load(path, imports = {}) {
-  let code = ts.transpileModule(await readFile(new URL(path, import.meta.url), 'utf8'), {
-    compilerOptions: {module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX},
-  }).outputText;
-  for (const [name, url] of Object.entries({'react/jsx-runtime': jsx, ...imports})) code = code.replaceAll(`"${name}"`, `"${url}"`);
+  let code = transformSync(path, await readFile(new URL(path, import.meta.url), 'utf8'), {
+    jsx: { runtime: 'automatic' },
+  }).code;
+  for (const [name, url] of Object.entries({'react/jsx-runtime': jsx, ...imports})) {
+    code = code.replaceAll(`"${name}"`, `"${url}"`).replaceAll(`'${name}'`, `"${url}"`);
+  }
   return import(moduleUrl(code));
 }
 const translation = moduleUrl(`export const useTranslation = () => ({t: {common: {back: '뒤로'}, reservation: {title: '예약', myBookingsTitle: '내 예약', availableProgramTitle: '프로그램', policyCancel: () => '', policyNoShow: () => ''}}, locale: 'ko'}); export const useAutoTranslate = () => ({translated: {}});`);

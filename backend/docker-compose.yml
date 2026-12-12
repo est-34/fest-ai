@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18.7-alpine
     environment:
       POSTGRES_DB: festival
       POSTGRES_USER: festival
@@ -13,7 +13,7 @@ services:
       timeout: 3s
       retries: 10
     volumes:
-      - festival_pg:/var/lib/postgresql/data
+      - festival_pg-pg18:/var/lib/postgresql
 
 volumes:
-  festival_pg:
+  festival_pg-pg18:

@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, beforeEach, test } from "node:test";
-import ts from "typescript";
+import { transformSync } from "oxc-transform";
 
 const moduleUrl = (code) => `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
 
 // `imports`로 `@/...` 별칭을 이미 만들어 둔 모듈 URL에 연결하면 같은 모듈 인스턴스를 공유한다.
 async function transpile(path, imports = {}) {
   const source = await readFile(new URL(path, import.meta.url), "utf8");
-  let output = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  for (const [specifier, url] of Object.entries(imports)) output = output.replaceAll(`"${specifier}"`, `"${url}"`);
+  let output = transformSync(path, source).code;
+  for (const [specifier, url] of Object.entries(imports)) {
+    output = output.replaceAll(`"${specifier}"`, `"${url}"`).replaceAll(`'${specifier}'`, `"${url}"`);
+  }
   return moduleUrl(output);
 }
 

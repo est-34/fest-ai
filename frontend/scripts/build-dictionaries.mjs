@@ -8,7 +8,7 @@
  * ponytail: TS 파서 대신 리터럴 스캐너를 쓴다 — ko.ts에는 이스케이프·작은따옴표·주석·
  * 중첩 백틱이 없다. 그 전제가 깨지면 assertScannable()이 생성 전에 멈춘다.
  *
- *   GOOGLE_TRANSLATE_API_KEY=... npm run i18n
+ *   GOOGLE_TRANSLATE_API_KEY=... pnpm run i18n
  */
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -85,7 +85,7 @@ export function rewrite(source, targets, translations) {
 }
 
 export function header(locale, koHash) {
-  return `// 이 파일은 생성물입니다. 고치지 말고 ko.ts를 고친 뒤 \`npm run i18n\`을 실행하세요.\n`
+  return `// 이 파일은 생성물입니다. 고치지 말고 ko.ts를 고친 뒤 \`pnpm run i18n\`을 실행하세요.\n`
     + `// ko.ts sha256: ${koHash}\n`
     + `import type { ko } from "./ko";\n\n`
     + `export const ${locale}: typeof ko = {`;
