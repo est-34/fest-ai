@@ -27,7 +27,7 @@ voice = [
 
 [dependency-groups]
 dev = [
-  "pytest>=8.4,<9",
+  "pytest>=8.4,<10",
   "ruff>=0.17.7",
   "ty>=1.4.0",
 ]
